@@ -868,9 +868,41 @@ function bindEvents() {
     }
   });
 
-  // 剪貼簿貼上截圖（Ctrl+V）
-  el.btnPasteHint.addEventListener("click", () => {
-    showToast("請直接按下 Ctrl + V（或 Mac 上 Cmd + V）即可貼上剪貼簿圖片！", "info");
+  // 剪貼簿按鈕直接讀取圖片（同時支援 Ctrl+V 快捷鍵）
+  el.btnPasteHint.addEventListener("click", async () => {
+    if (!navigator.clipboard || typeof navigator.clipboard.read !== "function") {
+      showToast("此瀏覽器不支援按鈕直接讀取剪貼簿，請改按 Ctrl + V 貼上截圖。", "warning");
+      return;
+    }
+
+    try {
+      const clipboardItems = await navigator.clipboard.read();
+      const imageFiles = [];
+      const timeTag = new Date().toLocaleTimeString("zh-TW", { hour12: false }).replaceAll(":", "");
+
+      for (const clipItem of clipboardItems) {
+        const imgType = clipItem.types.find((t) => t.startsWith("image/"));
+        if (imgType) {
+          const blob = await clipItem.getType(imgType);
+          const ext = imgType.split("/")[1]?.replace("jpeg", "jpg") || "png";
+          const file = new File([blob], `剪貼簿截圖_${timeTag}.${ext}`, { type: imgType });
+          imageFiles.push(file);
+        }
+      }
+
+      if (!imageFiles.length) {
+        showToast("剪貼簿中目前沒有圖片，請先截圖或複製圖片後再點選。", "warning");
+        return;
+      }
+
+      await handleFilesIncoming(imageFiles);
+    } catch (err) {
+      if (err && err.name === "NotAllowedError") {
+        showToast("瀏覽器未允許存取剪貼簿，請在網址列允許權限，或直接按 Ctrl + V 貼上。", "warning");
+      } else {
+        showToast("無法讀取剪貼簿圖片，請改按 Ctrl + V 貼上截圖。", "warning");
+      }
+    }
   });
 
   window.addEventListener("paste", (e) => {
