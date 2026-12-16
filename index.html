@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VLM-MD ConverShen</title>
+  <meta name="description" content="VLM-MD ConverShen — 視覺語言模型智慧轉換 Markdown 網頁工具" />
+
+  <!-- Google Fonts：Noto Sans TC 與 JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700;900&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome 6（全站統一圖示系統） -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+  <!-- Highlight.js 程式碼語法高亮 -->
+  <link id="hljs-theme-dark" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/tokyo-night-dark.min.css" crossorigin="anonymous" />
+  <link id="hljs-theme-light" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" crossorigin="anonymous" disabled />
+
+  <!-- KaTeX 數學公式樣式 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css" crossorigin="anonymous" />
+
+  <!-- 專案樣式表 -->
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/mascot.css" />
+</head>
+<body>
+  <!-- 背景動態光暈裝飾 -->
+  <div class="bg-ambient" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+  </div>
+
+  <!-- 頂部導覽列 -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-icon" aria-hidden="true">
+          <i class="fa-solid fa-eye"></i>
+        </div>
+        <div class="brand-text">
+          <h1 class="app-title">VLM-MD ConverShen</h1>
+          <p class="app-subtitle">視覺語言模型VLM轉Markdown智慧工作系統</p>
+        </div>
+      </div>
+
+      <nav class="header-actions" aria-label="主要工具列">
+        <div class="model-pill" id="activeModelPill" title="目前使用中的模型設定">
+          <i class="fa-solid fa-microchip"></i>
+          <span id="activeModelLabel">Gemini · gemini-2.5-flash</span>
+        </div>
+
+        <button type="button" class="btn btn-ghost" id="btnHistory" title="歷程記錄">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span class="btn-label">歷程記錄</span>
+        </button>
+
+        <button type="button" class="btn btn-ghost" id="btnSettings" title="API 與模型設定">
+          <i class="fa-solid fa-sliders"></i>
+          <span class="btn-label">設定</span>
+        </button>
+
+        <button type="button" class="btn btn-icon-only btn-ghost" id="btnThemeToggle" title="切換深色／淺色主題" aria-label="切換深色或淺色主題">
+          <i class="fa-solid fa-sun" id="themeIcon"></i>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 主要內容區 -->
+  <main class="app-main">
+    <!-- 上傳與快捷操作條 -->
+    <section class="toolbar-bar" aria-label="檔案與轉換控制">
+      <div class="toolbar-left">
+        <button type="button" class="btn btn-primary" id="btnUploadTrigger">
+          <i class="fa-solid fa-cloud-arrow-up"></i>
+          <span>匯入圖片 / PDF</span>
+        </button>
+        <input type="file" id="fileInput" accept="image/*,.pdf" multiple hidden />
+
+        <button type="button" class="btn btn-secondary" id="btnPasteHint" title="可直接按下 Ctrl+V 貼上剪貼簿截圖">
+          <i class="fa-solid fa-paste"></i>
+          <span class="hide-sm">貼上截圖</span>
+        </button>
+
+        <div class="mode-selector-wrap">
+          <i class="fa-solid fa-wand-magic-sparkles mode-icon"></i>
+          <select id="promptModeSelect" class="form-select compact-select" aria-label="選擇轉換模式">
+            <option value="standard">標準文件轉換</option>
+            <option value="academic">學術論文與公式強化</option>
+            <option value="code">程式碼截圖還原</option>
+            <option value="table">表格精準擷取</option>
+            <option value="custom">自訂系統提示詞</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toolbar-right">
+        <button type="button" class="btn btn-accent" id="btnConvertCurrent" disabled>
+          <i class="fa-solid fa-bolt"></i>
+          <span>轉換此頁</span>
+        </button>
+        <button type="button" class="btn btn-success" id="btnConvertAll" disabled>
+          <i class="fa-solid fa-layer-group"></i>
+          <span>全部轉換</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-danger-hover" id="btnClearAll" disabled title="清空全部項目">
+          <i class="fa-solid fa-trash-can"></i>
+          <span class="hide-md">清空</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 行動裝置分頁切換器（僅在手機螢幕顯示） -->
+    <div class="mobile-tabs" role="tablist" aria-label="工作區檢視切換">
+      <button type="button" class="mobile-tab active" data-mobile-pane="input" role="tab" aria-selected="true">
+        <i class="fa-solid fa-image"></i>
+        <span>原始影像</span>
+      </button>
+      <button type="button" class="mobile-tab" data-mobile-pane="output" role="tab" aria-selected="false">
+        <i class="fa-brands fa-markdown"></i>
+        <span>Markdown 結果</span>
+      </button>
+    </div>
+
+    <!-- 雙欄工作區 -->
+    <section class="workspace-grid" id="workspaceGrid">
+      <!-- 左欄：檔案上傳、縮圖佇列與原圖預覽 -->
+      <div class="panel panel-input active-mobile-pane" id="paneInput">
+        <div class="panel-header">
+          <div class="panel-title">
+            <i class="fa-solid fa-images"></i>
+            <span>來源影像與佇列</span>
+            <span class="badge" id="queueCountBadge">0</span>
+          </div>
+          <div class="panel-actions" id="imageControlGroup">
+            <button type="button" class="btn btn-xs btn-ghost" id="btnZoomOut" title="縮小原圖" disabled>
+              <i class="fa-solid fa-magnifying-glass-minus"></i>
+            </button>
+            <span class="zoom-indicator" id="zoomIndicator">100%</span>
+            <button type="button" class="btn btn-xs btn-ghost" id="btnZoomIn" title="放大原圖" disabled>
+              <i class="fa-solid fa-magnifying-glass-plus"></i>
+            </button>
+            <button type="button" class="btn btn-xs btn-ghost" id="btnRotateRight" title="順時針旋轉 90 度" disabled>
+              <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <button type="button" class="btn btn-xs btn-ghost" id="btnFullscreenImg" title="檢視大圖" disabled>
+              <i class="fa-solid fa-expand"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- 拖放匯入區（尚未匯入檔案時顯示） -->
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="點擊或拖放圖片與 PDF 至此處">
+          <div class="dropzone-content">
+            <div class="dropzone-icon">
+              <i class="fa-solid fa-file-arrow-up"></i>
+            </div>
+            <h2>拖放圖片或 PDF 到這裡</h2>
+            <p>支援 PNG、JPG、WebP、GIF、BMP 與多頁 PDF 文件</p>
+            <div class="dropzone-hints">
+              <span><i class="fa-solid fa-computer-mouse"></i> 點擊選擇檔案</span>
+              <span><i class="fa-solid fa-keyboard"></i> Ctrl + V 貼上截圖</span>
+              <span><i class="fa-solid fa-file-pdf"></i> PDF 自動逐頁轉圖</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 原圖檢視容器（有檔案時顯示） -->
+        <div class="image-viewer-wrap hidden" id="imageViewerWrap">
+          <div class="image-stage" id="imageStage">
+            <img id="activePreviewImg" src="" alt="目前選取的來源影像" />
+            <div class="converting-overlay hidden" id="convertingOverlay">
+              <div class="spinner-ring">
+                <i class="fa-solid fa-circle-notch fa-spin"></i>
+              </div>
+              <p id="convertingStatusText">正在透過 VLM 解析文件版面與內容...</p>
+            </div>
+          </div>
+
+          <!-- 單頁資訊列 -->
+          <div class="item-meta-bar" id="itemMetaBar">
+            <span class="meta-name" id="activeItemName"><i class="fa-solid fa-file-image"></i> 尚未選擇</span>
+            <span class="meta-status" id="activeItemStatus"></span>
+          </div>
+
+          <!-- 縮圖佇列 -->
+          <div class="queue-strip" id="queueStrip" aria-label="已匯入項目清單"></div>
+        </div>
+      </div>
+
+      <!-- 右欄：Markdown 編輯與即時預覽 -->
+      <div class="panel panel-output" id="paneOutput">
+        <div class="panel-header">
+          <div class="panel-title">
+            <i class="fa-brands fa-markdown"></i>
+            <span>Markdown 輸出</span>
+          </div>
+
+          <div class="view-switcher" role="group" aria-label="Markdown 檢視模式">
+            <button type="button" class="view-btn active" data-view="preview" title="渲染預覽">
+              <i class="fa-solid fa-eye"></i>
+              <span class="hide-sm">預覽</span>
+            </button>
+            <button type="button" class="view-btn" data-view="raw" title="原始碼編輯">
+              <i class="fa-solid fa-code"></i>
+              <span class="hide-sm">原始碼</span>
+            </button>
+            <button type="button" class="view-btn" data-view="split" title="雙欄對照">
+              <i class="fa-solid fa-table-columns"></i>
+              <span class="hide-md">對照</span>
+            </button>
+          </div>
+
+          <div class="panel-actions">
+            <button type="button" class="btn btn-xs btn-ghost" id="btnCopyMd" title="複製 Markdown" disabled>
+              <i class="fa-regular fa-copy"></i>
+            </button>
+            <button type="button" class="btn btn-xs btn-ghost" id="btnDownloadMd" title="下載目前頁面 .md" disabled>
+              <i class="fa-solid fa-file-arrow-down"></i>
+            </button>
+            <button type="button" class="btn btn-xs btn-ghost" id="btnExportMerged" title="合併全部頁面為單一 .md" disabled>
+              <i class="fa-solid fa-file-lines"></i>
+            </button>
+            <button type="button" class="btn btn-xs btn-ghost" id="btnExportZip" title="打包全部頁面為 .zip" disabled>
+              <i class="fa-solid fa-file-zipper"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Markdown 內容工作區 -->
+        <div class="md-workspace view-preview" id="mdWorkspace">
+          <!-- 空狀態提示 -->
+          <div class="md-empty-state" id="mdEmptyState">
+            <i class="fa-solid fa-sparkles md-empty-icon"></i>
+            <h3>尚未產生 Markdown 內容</h3>
+            <p>匯入圖片或 PDF 後，點擊上方「轉換此頁」或「全部轉換」，即可透過 VLM 視覺語言模型自動還原為結構化 Markdown。</p>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnOpenSettingsFromEmpty">
+              <i class="fa-solid fa-key"></i>
+              <span>先設定 VLM API 金鑰</span>
+            </button>
+          </div>
+
+          <!-- 原始碼編輯器 -->
+          <div class="md-raw-pane hidden" id="mdRawPane">
+            <textarea id="mdTextarea" class="md-textarea" spellcheck="false" placeholder="轉換完成的 Markdown 原始碼將顯示於此，您也可以直接手動編輯..."></textarea>
+          </div>
+
+          <!-- 即時預覽容器 -->
+          <div class="md-preview-pane hidden" id="mdPreviewPane">
+            <article id="mdPreviewContent" class="markdown-body"></article>
+          </div>
+        </div>
+
+        <!-- 底部統計列 -->
+        <div class="output-footer-bar">
+          <span id="mdStatsChars"><i class="fa-solid fa-font"></i> 0 字元</span>
+          <span id="mdStatsLines"><i class="fa-solid fa-align-left"></i> 0 行</span>
+          <span id="mdStatsDuration"><i class="fa-solid fa-stopwatch"></i> --</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 頁尾（依指定規格：FB 粉絲專頁於版權宣告正上方） -->
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <div class="footer-social">
+        <a
+          href="https://www.facebook.com/happyliyuchilltiger/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="fb-link"
+          title="前往快樂鯉魚秋老虎 Facebook 粉絲專頁"
+        >
+          <i class="fa-brands fa-facebook"></i>
+          <span>快樂鯉魚秋老虎</span>
+        </a>
+      </div>
+      <p class="footer-copyright">Copyright © Liyuchiutiger Gongminshen</p>
+    </div>
+  </footer>
+
+  <!-- 左下角可自由拖曳霓虹抖動吉祥物 -->
+  <div
+    id="mascotContainer"
+    class="mascot-container"
+    role="button"
+    tabindex="0"
+    aria-label="吉祥物，可拖曳至畫面任意位置，雙擊回到左下角"
+    title="拖曳我到任何地方！雙擊可回到左下角"
+  >
+    <img
+      src="image/LiyuChillGuy.svg"
+      alt="LiyuChillGuy 吉祥物"
+      class="mascot-img"
+      draggable="false"
+    />
+  </div>
+
+  <!-- 設定抽屜（VLM API 與提示詞設定） -->
+  <div class="drawer-backdrop hidden" id="settingsBackdrop"></div>
+  <aside class="drawer hidden" id="settingsDrawer" aria-label="VLM 模型與 API 設定">
+    <div class="drawer-header">
+      <h2><i class="fa-solid fa-sliders"></i> VLM API 與模型設定</h2>
+      <button type="button" class="btn btn-icon-only btn-ghost" id="btnCloseSettings" aria-label="關閉設定視窗">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+      <div class="drawer-body">
+      <div class="gemini-banner">
+        <i class="fa-solid fa-wand-magic-sparkles"></i>
+        <div>
+          <strong>Google Gemini 視覺語言引擎</strong>
+          <p>純前端直連 Google Gemini API，適合部署於 GitHub Pages，您的金鑰僅保存於本機瀏覽器。</p>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="apiKeyInput"><i class="fa-solid fa-key"></i> Google Gemini API 金鑰</label>
+        <div class="input-with-btn">
+          <input type="password" id="apiKeyInput" class="form-input" placeholder="請貼上 AIza 開頭的 Gemini API Key" autocomplete="off" />
+          <button type="button" class="btn btn-ghost btn-icon-only" id="btnToggleApiKey" title="顯示或隱藏金鑰" aria-label="顯示或隱藏金鑰">
+            <i class="fa-solid fa-eye"></i>
+          </button>
+        </div>
+        <small class="form-hint" id="apiKeyHint"><i class="fa-solid fa-shield-halved"></i> 金鑰僅儲存在您的瀏覽器 localStorage，不會上傳至任何第三方伺服器。</small>
+      </div>
+
+      <!-- 金鑰取得教學（可展開/收合） -->
+      <details class="api-guide-box" id="apiGuideBox" open>
+        <summary class="api-guide-summary">
+          <span><i class="fa-solid fa-circle-question"></i> 如何免費取得 Google Gemini API 金鑰？（教學）</span>
+          <i class="fa-solid fa-chevron-down guide-chevron"></i>
+        </summary>
+        <div class="api-guide-content">
+          <ol class="guide-steps">
+            <li>
+              前往
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="guide-link">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Google AI Studio API Keys 頁面
+              </a>
+              並使用您的 Google 帳號登入。
+            </li>
+            <li>點擊頁面上的 <strong>「Create API key（建立 API 金鑰）」</strong> 按鈕。</li>
+            <li>選擇一個 Google Cloud 專案（或讓系統自動建立新專案），即可立即產生一組 <code>AIza...</code> 開頭的金鑰。</li>
+            <li>點擊複製金鑰，貼回上方輸入框並按下「儲存設定」即可開始使用！</li>
+          </ol>
+          <p class="guide-note">
+            <i class="fa-solid fa-lightbulb"></i>
+            小提醒：Google AI Studio 提供免費層級額度，日常文件轉 Markdown 使用 <strong>Gemini 2.5 Flash</strong> 速度快且效果極佳。
+          </p>
+        </div>
+      </details>
+
+      <div class="form-group">
+        <div class="label-row">
+          <label for="modelSelect"><i class="fa-solid fa-microchip"></i> 選擇 Gemini 模型</label>
+          <button type="button" class="btn btn-xs btn-ghost" id="btnFetchModels" title="使用您的金鑰向 Google 取得最新可用模型清單">
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span>同步最新模型</span>
+          </button>
+        </div>
+        <select id="modelSelect" class="form-select">
+          <option value="gemini-2.5-flash">gemini-2.5-flash（推薦 · 快速精準多模態）</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro（最強推理 · 複雜論文與公式）</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（輕量極速 · 大量批次）</option>
+          <option value="gemini-2.0-flash">gemini-2.0-flash（穩定多模態版本）</option>
+          <option value="gemini-1.5-pro">gemini-1.5-pro（經典長文本視覺模型）</option>
+          <option value="gemini-1.5-flash">gemini-1.5-flash（經典高速視覺模型）</option>
+          <option value="__custom__">手動輸入其他模型名稱...</option>
+        </select>
+        <input type="text" id="customModelInput" class="form-input hidden" placeholder="請輸入 Gemini 模型 ID（例如：gemini-2.5-flash-preview）" />
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="temperatureInput"><i class="fa-solid fa-temperature-half"></i> Temperature</label>
+          <input type="number" id="temperatureInput" class="form-input" min="0" max="1" step="0.1" value="0.1" />
+        </div>
+        <div class="form-group">
+          <label for="pdfScaleInput"><i class="fa-solid fa-file-pdf"></i> PDF 轉圖倍率</label>
+          <select id="pdfScaleInput" class="form-select">
+            <option value="1.5">1.5x（標準速度）</option>
+            <option value="2.0" selected>2.0x（高清晰推薦）</option>
+            <option value="2.5">2.5x（極精細公式）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="customPromptInput"><i class="fa-solid fa-terminal"></i> 自訂系統提示詞（切換至「自訂系統提示詞」時套用）</label>
+        <textarea id="customPromptInput" class="form-textarea" rows="5" placeholder="請輸入您希望 Gemini 遵循的 Markdown 轉換指示..."></textarea>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <button type="button" class="btn btn-secondary" id="btnTestConnection">
+        <i class="fa-solid fa-plug-circle-check"></i>
+        <span>測試連線</span>
+      </button>
+      <button type="button" class="btn btn-primary" id="btnSaveSettings">
+        <i class="fa-solid fa-floppy-disk"></i>
+        <span>儲存設定</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- 歷程記錄抽屜 -->
+  <div class="drawer-backdrop hidden" id="historyBackdrop"></div>
+  <aside class="drawer hidden" id="historyDrawer" aria-label="歷程記錄">
+    <div class="drawer-header">
+      <h2><i class="fa-solid fa-clock-rotate-left"></i> 歷程記錄</h2>
+      <button type="button" class="btn btn-icon-only btn-ghost" id="btnCloseHistory" aria-label="關閉歷程記錄">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <div id="historyList" class="history-list"></div>
+    </div>
+    <div class="drawer-footer">
+      <button type="button" class="btn btn-ghost btn-danger-hover" id="btnClearHistory">
+        <i class="fa-solid fa-trash-can"></i>
+        <span>清除所有歷程記錄</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- 大圖預覽燈箱 -->
+  <div class="lightbox hidden" id="imageLightbox" role="dialog" aria-modal="true" aria-label="原圖放大檢視">
+    <button type="button" class="lightbox-close" id="btnCloseLightbox" aria-label="關閉大圖檢視">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <img id="lightboxImg" src="" alt="放大預覽圖片" />
+  </div>
+
+  <!-- Toast 通知容器 -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- 外部前端解析與渲染函式庫 -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.5/dist/purify.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
+
+  <!-- 專案主程式模組 -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
